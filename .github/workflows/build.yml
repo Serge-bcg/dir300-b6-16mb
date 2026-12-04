@@ -1,0 +1,30 @@
+name: Build OpenWrt 16MB DIR-300 B7
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libncurses-dev zlib1g-dev gawk git gettext libssl-dev xsltproc rsync wget unzip python3
+
+      - name: Download Image Builder 23.05.5
+        run: |
+          wget https://openwrt.org
+          tar -xJf openwrt-imagebuilder-23.05.5-ramips-rt305x.Linux-x86_64.tar.xz
+
+      - name: Patch 16MB Flash size and build
+        working-directory: openwrt-imagebuilder-23.05.5-ramips-rt305x.Linux-x86_64
+        run: |
+          sed -i 's/IMAGE_SIZE := 3776k/IMAGE_SIZE := 16064k/g' target/linux/ramips/image/rt305x.mk
+          sed -i 's/0x3b0000/0xfb0000/g' target/linux/ramips/dts/rt5350_dlink_dir-300-b7.dts
+          make image PROFILE="dlink_dir-300-b7" PACKAGES="-dnsmasq -ip6tables -odhcp6c -odhcpd-ipv6only -kmod-ip6tables -kmod-nf-ipt6 -kmod-nf-conntrack6 dnsmasq-full zram-swap wireguard-tools kmod-wireguard luci-proto-wireguard luci luci-i18n-base-uk nano"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: dir300-b7-16mb-openwrt-23.05.5
+          path: openwrt-imagebuilder-23.05.5-ramips-rt305x.Linux-x86_64/bin/targets/ramips/rt305x/*sysupgrade.bin
