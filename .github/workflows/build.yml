@@ -6,15 +6,21 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout OpenWrt 23.05.5
+        uses: actions/checkout@v4
+        with:
+          repository: openwrt/openwrt
+          ref: v23.05.5
+          path: openwrt
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang flex bison g++ gawk gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip zlib1g-dev file wget
 
-      - name: Clone OpenWrt 23.05.5 source
+      - name: Update and install feeds
+        working-directory: openwrt
         run: |
-          git clone --depth 1 --branch v23.05.5 https://github.com
-          cd openwrt
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
