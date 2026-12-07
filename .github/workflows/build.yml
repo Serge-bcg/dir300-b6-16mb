@@ -1,4 +1,4 @@
-name: Build Full OpenWrt 23.05.5 16MB DIR-300 B7
+name: Build Final OpenWrt 23.05.5 16MB + USB + Selected Kmods
 on:
   workflow_dispatch:
 
@@ -24,11 +24,24 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Patch DIR-300 B7 for 16MB Flash and configure packages
+      - name: Patch DIR-300 B7 for 16MB Flash, enable USB and configure packages
         working-directory: openwrt
         run: |
+          sed -i 's/0x7b0000/0xfb0000/g' target/linux/ramips/dts/rt5350_dlink_dir-300-b7.dts
           sed -i 's/0x3b0000/0xfb0000/g' target/linux/ramips/dts/rt5350_dlink_dir-300-b7.dts
           sed -i 's/IMAGE_SIZE := 3776k/IMAGE_SIZE := 16064k/g' target/linux/ramips/image/rt305x.mk
+          sed -i 's/IMAGE_SIZE := 7872k/IMAGE_SIZE := 16064k/g' target/linux/ramips/image/rt305x.mk
+          grep -C 3 "firmware" target/linux/ramips/dts/rt5350_dlink_dir-300-b7.dts
+          cat << 'EOF' >> target/linux/ramips/dts/rt5350_dlink_dir-300-b7.dts
+
+          &ehci {
+          	status = "okay";
+          };
+
+          &ohci {
+          	status = "okay";
+          };
+          EOF
           cat << 'EOF' > .config
           CONFIG_TARGET_ramips=y
           CONFIG_TARGET_ramips_rt305x=y
@@ -41,15 +54,36 @@ jobs:
           CONFIG_PACKAGE_kmod-wireguard=y
           CONFIG_PACKAGE_luci-proto-wireguard=y
           CONFIG_PACKAGE_luci=y
+          CONFIG_PACKAGE_luci-base=y
           CONFIG_PACKAGE_luci-i18n-base-uk=y
+          CONFIG_PACKAGE_luci-i18n-firewall-uk=y
+          CONFIG_PACKAGE_luci-i18n-opkg-uk=y
+          CONFIG_PACKAGE_kmod-usb-ohci=y
+          CONFIG_PACKAGE_kmod-usb2=y
+          CONFIG_PACKAGE_kmod-usb-storage=y
+          CONFIG_PACKAGE_block-mount=y
+          CONFIG_PACKAGE_kmod-fs-ext4=y
+          CONFIG_PACKAGE_kmod-fs-vfat=y
+          CONFIG_PACKAGE_usbutils=y
           CONFIG_PACKAGE_nano=y
           CONFIG_PACKAGE_ip6tables=n
           CONFIG_PACKAGE_odhcp6c=n
           CONFIG_PACKAGE_odhcpd-ipv6only=n
+          CONFIG_PACKAGE_kmod-tun=m
+          CONFIG_PACKAGE_kmod-usb-net=m
+          CONFIG_PACKAGE_kmod-usb-net-rndis=m
+          CONFIG_PACKAGE_kmod-usb-net-cdc-ether=m
+          CONFIG_PACKAGE_kmod-usb-net-cdc-ncm=m
+          CONFIG_PACKAGE_kmod-usb-net-qmi-wwan=m
+          CONFIG_PACKAGE_kmod-usb-serial=m
+          CONFIG_PACKAGE_kmod-usb-serial-option=m
+          CONFIG_PACKAGE_kmod-usb-acm=m
+          CONFIG_PACKAGE_kmod-sound-core=m
+          CONFIG_PACKAGE_kmod-usb-audio=m
           EOF
           make defconfig
 
-      - name: Compile firmware
+      - name: Compile firmware and selected kmods
         working-directory: openwrt
         run: |
           make -j$(nproc)
@@ -57,5 +91,11 @@ jobs:
       - name: Upload firmware
         uses: actions/upload-artifact@v5
         with:
-          name: dir300-b7-16mb-openwrt-23.05.5
+          name: dir300-b7-16mb-FINAL-openwrt-23.05.5
           path: openwrt/bin/targets/ramips/rt305x/*sysupgrade.bin
+
+      - name: Upload extra kmods (3G/4G modems, USB audio, OpenVPN TUN)
+        uses: actions/upload-artifact@v5
+        with:
+          name: dir300-b7-extra-kmods-5.15.167
+          path: openwrt/bin/targets/ramips/rt305x/packages/*.ipk
